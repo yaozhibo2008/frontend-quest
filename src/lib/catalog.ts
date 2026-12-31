@@ -5,6 +5,8 @@ import { layoutLevels } from '../data/layoutLevels'
 import { jsLevels } from '../data/jsLevels'
 import { arrayLevels } from '../data/arrayLevels'
 import { domLevels } from '../data/domLevels'
+import { asyncLevels } from '../data/asyncLevels'
+import { fetchLevels } from '../data/fetchLevels'
 import { projectLevels } from '../data/projectLevels'
 
 // 学习路径按推荐顺序排列。旧关卡编号保持不变，避免丢掉以前的进度。
@@ -33,6 +35,8 @@ export const allLevels: AnyLevel[] = [
   ...jsLevels,
   ...arrayLevels,
   ...domLevels,
+  ...asyncLevels,
+  ...fetchLevels,
   ...projectLevels,
 ]
 

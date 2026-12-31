@@ -182,4 +182,103 @@ export const projectLevels: ProjectLevel[] = [
       ]
     },
   },
+  {
+    id: 99,
+    track: 'project',
+    title: '待办清单应用',
+    goal: '独立完成一个可以添加、完成和删除的待办清单。',
+    analogy: '像一本随身备忘录：写下要做的事，做完就勾掉，不需要的就撕掉。',
+    explanation: [
+      '这一关没有参考代码。请根据需求和检查清单自己完成。',
+      '建议先做出添加功能，再补完成状态和删除。',
+      '如果愿意，还可以用 localStorage 记住清单。',
+    ],
+    vocab: [
+      { term: 'todo', meaning: '待办事项' },
+      { term: 'complete / 完成', meaning: '把事项标成已做完' },
+    ],
+    requirements: [
+      '有输入框和添加按钮。',
+      '点击添加后，新待办出现在列表里。',
+      '每条待办可以标记为完成。',
+      '每条待办可以删除。',
+      '空输入时不要添加空白项。',
+      '页面有基本排版，文字不贴边。',
+      '加分项：刷新后仍能看到原来的待办。',
+    ],
+    checklist: [
+      { id: 'input', label: '我已经做了输入框和添加按钮' },
+      { id: 'add', label: '我能把新待办加进列表' },
+      { id: 'done', label: '我能把待办标成完成' },
+      { id: 'remove', label: '我能删除待办' },
+      { id: 'empty', label: '空白内容不会被加进去' },
+      { id: 'style', label: '我已经做了基本排版' },
+      { id: 'save', label: '加分项：我做了本地保存' },
+    ],
+    starter: blankStarter,
+    editable: ['html', 'css', 'js'],
+    hints: [
+      '先保证“写下一件事，列表里就多一行”。完成和删除可以等添加跑通后再做。',
+      '列表项可以用 createElement 创建。完成状态可以切换 class，删除可以移除节点。',
+    ],
+    checks: ({ doc, code }) => {
+      const text = doc.body.textContent ?? ''
+      return [
+        item('input', '有输入框', Boolean(qs(doc, 'input')), '请放一个输入框。'),
+        item('button', '有添加按钮', Boolean(qs(doc, 'button')), '请放添加按钮。'),
+        item('list', '有列表区域', Boolean(qs(doc, 'ul, ol, #list, .list')), '请准备待办列表。'),
+        item('js', '写了互动脚本', code.js.replace(/\/\/.*$/gm, '').trim().length > 20, '待办应用需要 JavaScript。'),
+        item('words', '页面能看出这是待办清单', /待办|todo|清单/i.test(text) || Boolean(qs(doc, 'input')), '请让页面主题清楚。'),
+      ]
+    },
+  },
+  {
+    id: 100,
+    track: 'project',
+    title: '模拟接口数据看板',
+    goal: '独立完成一个从内置模拟接口读取数据并展示的看板。',
+    analogy: '像教室门口的电子屏：先显示加载中，数据到了再列出今天的商品和价格。',
+    explanation: [
+      '这一关没有参考代码。预览页里已经内置了离线模拟接口。',
+      '可以用 GET /api/fruits 或 /api/goods 获取列表。',
+      '请自己处理加载中、成功和失败三种状态。',
+    ],
+    vocab: [
+      { term: 'dashboard / 看板', meaning: '集中展示数据的页面' },
+      { term: 'fetch', meaning: '请求数据' },
+    ],
+    requirements: [
+      '页面有标题，说明这是数据看板。',
+      '使用 fetch 请求内置模拟接口。',
+      '请求过程中有加载中提示。',
+      '成功后把至少 3 条数据渲染到页面。',
+      '失败时有错误提示。可以故意请求 /api/boom 来自测。',
+      '提供重新加载或重试按钮。',
+      '用 CSS 做出基本的卡片或表格排版。',
+    ],
+    checklist: [
+      { id: 'title', label: '我已经写了看板标题' },
+      { id: 'fetch', label: '我已经用 fetch 请求模拟接口' },
+      { id: 'loading', label: '我做了加载中提示' },
+      { id: 'render', label: '成功后能渲染多条数据' },
+      { id: 'error', label: '失败时有错误提示' },
+      { id: 'retry', label: '我做了重试或重新加载' },
+      { id: 'style', label: '我已经做了基本排版' },
+    ],
+    starter: blankStarter,
+    editable: ['html', 'css', 'js'],
+    hints: [
+      '先把三种状态想清楚：正在加载、加载成功、加载失败。页面同一时间只突出其中一种。',
+      '成功后把返回的数组渲染成列表或卡片。重试按钮可以再次调用同一个请求函数。模拟地址可以用 /api/fruits。',
+    ],
+    checks: ({ doc, code }) => {
+      const text = doc.body.textContent ?? ''
+      return [
+        item('title', '有看板标题', Boolean(qs(doc, 'h1, h2')) || /看板|数据/.test(text), '请写上看板标题。'),
+        item('fetch', '使用了 fetch', /fetch\s*\(/.test(code.js), '请使用 fetch 请求模拟接口。'),
+        item('retry', '有重新加载或重试按钮', qsa(doc, 'button').length >= 1, '请提供重试或重新加载按钮。'),
+        item('area', '有展示数据的区域', Boolean(qs(doc, 'ul, table, .list, #list, .board')), '请准备展示数据的区域。'),
+      ]
+    },
+  },
 ]
