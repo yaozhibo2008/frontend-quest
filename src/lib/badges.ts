@@ -73,6 +73,12 @@ export const badgeDefs: BadgeDef[] = [
     check: (progress) => trackIds('fetch').length > 0 && doneAll(progress, trackIds('fetch')),
   },
   {
+    id: 'ts-master',
+    name: 'TypeScript 类型学徒',
+    desc: '完成全部 TypeScript 入门关',
+    check: (progress) => trackIds('ts').length > 0 && doneAll(progress, trackIds('ts')),
+  },
+  {
     id: 'project-master',
     name: '项目独立开发者',
     desc: '完成全部综合小项目',

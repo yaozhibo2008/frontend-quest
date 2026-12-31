@@ -1,4 +1,5 @@
 import type { CodeBundle } from '../types'
+import { compileSource, type PreviewMode } from './transpile'
 
 // 防止学员代码里出现 </script> 把预览页截断
 function escapeScript(code: string): string {
@@ -106,8 +107,14 @@ const BOOTSTRAP = `
 `
 
 // 把 HTML / CSS / JS 拼成一份可以放进 iframe 的完整网页
-export function buildSrcDoc(code: CodeBundle): string {
-  const safeJs = escapeScript(code.js)
+export function buildSrcDoc(code: CodeBundle, mode: PreviewMode = 'js'): string {
+  const compiled = compileSource(code.js, mode)
+  const runtimeJs = compiled.error
+    ? `throw new Error(${JSON.stringify('类型或语法有问题：' + compiled.error)});`
+    : compiled.code
+  const safeJs = escapeScript(runtimeJs)
+  const reactRuntime =
+    mode === 'react' ? '<script src="./preview-react.js"><\\/script>' : ''
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -122,6 +129,7 @@ export function buildSrcDoc(code: CodeBundle): string {
 </head>
 <body>
 ${code.html}
+${reactRuntime}
 <script>
 ${BOOTSTRAP}
   try {

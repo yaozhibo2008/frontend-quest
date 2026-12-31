@@ -8,6 +8,8 @@ export type TrackId =
   | 'dom'
   | 'async'
   | 'fetch'
+  | 'ts'
+  | 'react'
   | 'project'
 
 // 学员正在编辑的三份代码

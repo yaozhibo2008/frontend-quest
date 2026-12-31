@@ -8,6 +8,7 @@ import { badgeDefs, collectNewBadges } from './lib/badges'
 import { allLevels, getLevel, isProject, neighborLevel } from './lib/catalog'
 import { conquerMistake, recordMistake } from './lib/mistakes'
 import { explainJsError, buildSrcDoc } from './lib/preview'
+import type { PreviewMode } from './lib/transpile'
 import { getSavedCode, loadProgress, saveProgress } from './lib/storage'
 import type { CheckItem, CodeBundle, ConsoleEntry, ProgressState } from './types'
 
@@ -26,6 +27,13 @@ function parseHash(): { view: ViewId; levelId: number | null } {
 
 function cloneCode(code: CodeBundle): CodeBundle {
   return { html: code.html, css: code.css, js: code.js }
+}
+
+// 根据赛道决定预览时要不要先编译 TypeScript 或 React
+function previewMode(track: string): PreviewMode {
+  if (track === 'ts') return 'ts'
+  if (track === 'react') return 'react'
+  return 'js'
 }
 
 export default function App() {
@@ -108,17 +116,17 @@ export default function App() {
 
   // 代码变化后稍等一会儿再刷新预览，避免每个字都重载
   useEffect(() => {
-    if (!code) return
+    if (!code || !level) return
     if (previewTimer.current) window.clearTimeout(previewTimer.current)
     previewTimer.current = window.setTimeout(() => {
       setPreviewError('')
       setConsoleEntries([])
-      setSrcDoc(buildSrcDoc(code))
+      setSrcDoc(buildSrcDoc(code, previewMode(level.track)))
     }, 180)
     return () => {
       if (previewTimer.current) window.clearTimeout(previewTimer.current)
     }
-  }, [code])
+  }, [code, level])
 
   const handlePreviewError = useCallback((message: string) => {
     setPreviewError(explainJsError(message))
@@ -211,8 +219,8 @@ export default function App() {
 
   async function waitForPreview(): Promise<Document | null> {
     const iframe = iframeRef.current
-    if (!iframe || !code) return null
-    const nextDoc = buildSrcDoc(code)
+    if (!iframe || !code || !level) return null
+    const nextDoc = buildSrcDoc(code, previewMode(level.track))
     await new Promise<void>((resolve) => {
       const timer = window.setTimeout(() => resolve(), 800)
       const handleLoad = () => {
@@ -518,6 +526,7 @@ export default function App() {
               onTabChange={setActiveFile}
               onChange={updateCode}
               onReset={resetLevelCode}
+              jsLabel={level.track === 'ts' ? 'TS 类型' : level.track === 'react' ? 'React 互动' : 'JS 互动'}
             />
 
             <PreviewPane

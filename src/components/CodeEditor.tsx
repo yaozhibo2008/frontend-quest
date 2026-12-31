@@ -8,6 +8,7 @@ type Props = {
   onTabChange: (tab: keyof CodeBundle) => void
   onChange: (tab: keyof CodeBundle, value: string) => void
   onReset: () => void
+  jsLabel?: string
 }
 
 const TAB_LABEL: Record<keyof CodeBundle, string> = {
@@ -24,7 +25,9 @@ export default function CodeEditor({
   onTabChange,
   onChange,
   onReset,
+  jsLabel,
 }: Props) {
+  const labels = { ...TAB_LABEL, js: jsLabel ?? TAB_LABEL.js }
   const areaRef = useRef<HTMLTextAreaElement>(null)
   const currentTab = editable.includes(activeTab) ? activeTab : editable[0]
 
@@ -62,7 +65,7 @@ export default function CodeEditor({
             className={currentTab === tab ? 'file-tab active' : 'file-tab'}
             onClick={() => onTabChange(tab)}
           >
-            {TAB_LABEL[tab]}
+            {labels[tab]}
           </button>
         ))}
       </div>
@@ -75,7 +78,7 @@ export default function CodeEditor({
         value={code[currentTab]}
         onChange={(event) => onChange(currentTab, event.target.value)}
         onKeyDown={handleKeyDown}
-        aria-label={`${TAB_LABEL[currentTab]}编辑器`}
+        aria-label={`${labels[currentTab]}编辑器`}
       />
       <p className="editor-tip">小提示：按 Tab 键可以缩进两个空格，写起来更整齐。</p>
     </section>
