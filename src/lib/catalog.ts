@@ -1,7 +1,10 @@
 import type { AnyLevel, TrackId } from '../types'
 import { htmlLevels } from '../data/htmlLevels'
 import { cssLevels } from '../data/cssLevels'
+import { layoutLevels } from '../data/layoutLevels'
 import { jsLevels } from '../data/jsLevels'
+import { arrayLevels } from '../data/arrayLevels'
+import { domLevels } from '../data/domLevels'
 import { projectLevels } from '../data/projectLevels'
 
 // 学习路径按推荐顺序排列。旧关卡编号保持不变，避免丢掉以前的进度。
@@ -26,7 +29,10 @@ export const tracks: Array<{
 export const allLevels: AnyLevel[] = [
   ...htmlLevels,
   ...cssLevels,
+  ...layoutLevels,
   ...jsLevels,
+  ...arrayLevels,
+  ...domLevels,
   ...projectLevels,
 ]
 
