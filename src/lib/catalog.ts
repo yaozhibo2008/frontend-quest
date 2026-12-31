@@ -8,6 +8,7 @@ import { domLevels } from '../data/domLevels'
 import { asyncLevels } from '../data/asyncLevels'
 import { fetchLevels } from '../data/fetchLevels'
 import { tsLevels } from '../data/tsLevels'
+import { reactLevels } from '../data/reactLevels'
 import { projectLevels } from '../data/projectLevels'
 
 // 学习路径按推荐顺序排列。旧关卡编号保持不变，避免丢掉以前的进度。
@@ -26,6 +27,7 @@ export const tracks: Array<{
   { id: 'async', name: '异步编程专项', subtitle: '学会等待和按顺序做事', range: '10 关' },
   { id: 'fetch', name: 'Fetch 与接口实战', subtitle: '向模拟接口要数据', range: '10 关' },
   { id: 'ts', name: 'TypeScript 入门', subtitle: '给数据写上类型说明', range: '20 关' },
+  { id: 'react', name: 'React 入门', subtitle: '用组件搭出可互动界面', range: '20 关' },
   { id: 'project', name: '综合小项目', subtitle: '把前面学的本事串起来', range: '5 关' },
 ]
 
@@ -40,6 +42,7 @@ export const allLevels: AnyLevel[] = [
   ...asyncLevels,
   ...fetchLevels,
   ...tsLevels,
+  ...reactLevels,
   ...projectLevels,
 ]
 

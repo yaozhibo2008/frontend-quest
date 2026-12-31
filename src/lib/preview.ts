@@ -112,9 +112,13 @@ export function buildSrcDoc(code: CodeBundle, mode: PreviewMode = 'js'): string 
   const runtimeJs = compiled.error
     ? `throw new Error(${JSON.stringify('类型或语法有问题：' + compiled.error)});`
     : compiled.code
-  const safeJs = escapeScript(runtimeJs)
+  const preparedJs =
+    mode === 'react'
+      ? `const { useState, useEffect, useMemo, useCallback, useRef } = React;\nconst { createRoot } = ReactDOM;\n${runtimeJs}`
+      : runtimeJs
+  const safeJs = escapeScript(preparedJs)
   const reactRuntime =
-    mode === 'react' ? '<script src="./preview-react.js"><\\/script>' : ''
+    mode === 'react' ? '<script src="./preview-react.js"></script>' : ''
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>

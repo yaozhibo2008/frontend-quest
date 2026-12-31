@@ -79,6 +79,12 @@ export const badgeDefs: BadgeDef[] = [
     check: (progress) => trackIds('ts').length > 0 && doneAll(progress, trackIds('ts')),
   },
   {
+    id: 'react-master',
+    name: 'React 组件新手村',
+    desc: '完成全部 React 入门关',
+    check: (progress) => trackIds('react').length > 0 && doneAll(progress, trackIds('react')),
+  },
+  {
     id: 'project-master',
     name: '项目独立开发者',
     desc: '完成全部综合小项目',
@@ -99,7 +105,7 @@ export const badgeDefs: BadgeDef[] = [
   },
   {
     id: 'all-clear',
-    name: '百关全通',
+    name: '全关卡通关',
     desc: '完成全部关卡',
     check: (progress) =>
       allLevels.length > 0 && allLevels.every((level) => progress.completed.includes(level.id)),
