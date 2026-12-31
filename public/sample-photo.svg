@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="示例风景图">
+  <rect width="320" height="200" fill="#7dd3fc"/>
+  <circle cx="250" cy="48" r="22" fill="#fde68a"/>
+  <path d="M0 140 L70 90 L120 130 L180 70 L320 150 L320 200 L0 200 Z" fill="#0f766e"/>
+  <path d="M0 165 L90 120 L160 160 L230 125 L320 170 L320 200 L0 200 Z" fill="#115e59"/>
+  <rect y="188" width="320" height="12" fill="#134e4a"/>
+</svg>
