@@ -5,6 +5,106 @@ function escapeScript(code: string): string {
   return code.replace(/<\/script/gi, '<\\/script')
 }
 
+// 预览页启动脚本：接管控制台、捕获错误，并提供离线可用的模拟接口
+const BOOTSTRAP = `
+(function () {
+  function formatArg(value) {
+    if (typeof value === 'string') return value;
+    try { return JSON.stringify(value); } catch (err) { return String(value); }
+  }
+  function send(level, args) {
+    parent.postMessage({
+      type: 'fq-console',
+      level: level,
+      text: Array.prototype.map.call(args, formatArg).join(' '),
+      time: Date.now()
+    }, '*');
+  }
+  ['log', 'info', 'warn', 'error'].forEach(function (name) {
+    var original = console[name] ? console[name].bind(console) : function () {};
+    console[name] = function () {
+      send(name, arguments);
+      original.apply(console, arguments);
+    };
+  });
+  window.addEventListener('error', function (event) {
+    parent.postMessage({
+      type: 'fq-preview-error',
+      message: event.message || '脚本运行出错了'
+    }, '*');
+    send('error', [event.message || '脚本运行出错了']);
+  });
+  window.addEventListener('unhandledrejection', function (event) {
+    var reason = event.reason && event.reason.message ? event.reason.message : String(event.reason);
+    parent.postMessage({ type: 'fq-preview-error', message: reason }, '*');
+    send('error', ['未处理的 Promise 错误：' + reason]);
+  });
+
+  // 内置模拟接口，保证 Fetch 关卡离线也能稳定练习
+  var fruits = [
+    { id: 1, name: '苹果', price: 3, tag: '水果' },
+    { id: 2, name: '香蕉', price: 2, tag: '水果' },
+    { id: 3, name: '橙子', price: 4, tag: '水果' },
+    { id: 4, name: '牛奶', price: 6, tag: '饮品' }
+  ];
+  function makeRes(status, data) {
+    return {
+      ok: status >= 200 && status < 300,
+      status: status,
+      json: function () { return Promise.resolve(data); },
+      text: function () { return Promise.resolve(JSON.stringify(data)); }
+    };
+  }
+  window.fetch = function (input, init) {
+    var url = String(input);
+    var method = ((init && init.method) || 'GET').toUpperCase();
+    return new Promise(function (resolve) {
+      setTimeout(function () {
+        if (url.indexOf('/api/boom') !== -1) {
+          resolve(makeRes(500, { message: '服务器开小差了' }));
+          return;
+        }
+        if (url.indexOf('/api/missing') !== -1) {
+          resolve(makeRes(404, { message: '没有找到这份数据' }));
+          return;
+        }
+        if (method === 'POST' && url.indexOf('/api/notes') !== -1) {
+          var body = {};
+          try { body = JSON.parse((init && init.body) || '{}'); } catch (err) { body = {}; }
+          resolve(makeRes(201, { id: 9, title: body.title || '', saved: true }));
+          return;
+        }
+        var detail = url.match(/\\/api\\/goods\\/(\\d+)/);
+        if (detail) {
+          var found = fruits.find(function (item) { return item.id === Number(detail[1]); });
+          resolve(found ? makeRes(200, found) : makeRes(404, { message: '没有这件商品' }));
+          return;
+        }
+        if (url.indexOf('/api/goods') !== -1 || url.indexOf('/api/fruits') !== -1) {
+          var query = url.split('?')[1] || '';
+          var params = new URLSearchParams(query);
+          var list = fruits.slice();
+          var q = params.get('q');
+          var tag = params.get('tag');
+          var page = Number(params.get('page') || '1');
+          var size = Number(params.get('size') || '0');
+          if (q) list = list.filter(function (item) { return item.name.indexOf(q) !== -1; });
+          if (tag) list = list.filter(function (item) { return item.tag === tag; });
+          if (size > 0) {
+            var start = (page - 1) * size;
+            resolve(makeRes(200, { list: list.slice(start, start + size), page: page, total: list.length }));
+            return;
+          }
+          resolve(makeRes(200, list));
+          return;
+        }
+        resolve(makeRes(404, { message: '练习站没有这个模拟地址' }));
+      }, 40);
+    });
+  };
+})();
+`
+
 // 把 HTML / CSS / JS 拼成一份可以放进 iframe 的完整网页
 export function buildSrcDoc(code: CodeBundle): string {
   const safeJs = escapeScript(code.js)
@@ -23,13 +123,7 @@ export function buildSrcDoc(code: CodeBundle): string {
 <body>
 ${code.html}
 <script>
-  // 把运行错误告诉外面的练习站，方便用中文提示
-  window.addEventListener('error', function (event) {
-    parent.postMessage({
-      type: 'fq-preview-error',
-      message: event.message || '脚本运行出错了'
-    }, '*');
-  });
+${BOOTSTRAP}
   try {
 ${safeJs}
   } catch (err) {

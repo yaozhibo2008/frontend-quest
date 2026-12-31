@@ -1,18 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import BadgePanel from './components/BadgePanel'
 import CodeEditor from './components/CodeEditor'
+import LearningPath from './components/LearningPath'
+import MistakePanel from './components/MistakePanel'
 import PreviewPane from './components/PreviewPane'
-import { allLevels, getLevel, isProject, tracks, trackLevels } from './lib/catalog'
+import { badgeDefs, collectNewBadges } from './lib/badges'
+import { allLevels, getLevel, isProject, neighborLevel } from './lib/catalog'
+import { conquerMistake, recordMistake } from './lib/mistakes'
 import { explainJsError, buildSrcDoc } from './lib/preview'
 import { getSavedCode, loadProgress, saveProgress } from './lib/storage'
-import type { CheckItem, CodeBundle, ProgressState } from './types'
+import type { CheckItem, CodeBundle, ConsoleEntry, ProgressState } from './types'
 
 type MobilePane = 'lesson' | 'code' | 'preview'
+type ViewId = 'map' | 'badges' | 'mistakes' | 'level'
 
-function parseHash(): number | null {
-  const match = window.location.hash.match(/level\/(\d+)/)
-  if (!match) return null
+function parseHash(): { view: ViewId; levelId: number | null } {
+  const hash = window.location.hash
+  if (hash.includes('badges')) return { view: 'badges', levelId: null }
+  if (hash.includes('mistakes')) return { view: 'mistakes', levelId: null }
+  const match = hash.match(/level\/(\d+)/)
+  if (!match) return { view: 'map', levelId: null }
   const id = Number(match[1])
-  return getLevel(id) ? id : null
+  return getLevel(id) ? { view: 'level', levelId: id } : { view: 'map', levelId: null }
 }
 
 function cloneCode(code: CodeBundle): CodeBundle {
@@ -20,37 +29,53 @@ function cloneCode(code: CodeBundle): CodeBundle {
 }
 
 export default function App() {
+  const initial = parseHash()
   const [progress, setProgress] = useState<ProgressState>(() => loadProgress())
-  const [levelId, setLevelId] = useState<number | null>(() => parseHash() ?? loadProgress().lastLevel)
+  const [view, setView] = useState<ViewId>(initial.view)
+  const [levelId, setLevelId] = useState<number | null>(initial.levelId ?? loadProgress().lastLevel)
   const [mobilePane, setMobilePane] = useState<MobilePane>('lesson')
   const [activeFile, setActiveFile] = useState<keyof CodeBundle>('html')
   const [previewError, setPreviewError] = useState('')
   const [srcDoc, setSrcDoc] = useState('')
   const [results, setResults] = useState<CheckItem[] | null>(null)
   const [checking, setChecking] = useState(false)
+  const [consoleEntries, setConsoleEntries] = useState<ConsoleEntry[]>([])
+  const [toast, setToast] = useState('')
+  const [peekedThisTry, setPeekedThisTry] = useState(false)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const previewTimer = useRef<number | null>(null)
 
-  const level = levelId ? getLevel(levelId) : undefined
+  const level = view === 'level' && levelId ? getLevel(levelId) : undefined
   const code = level ? getSavedCode(progress, level.id, level.starter) : null
   const completedCount = progress.completed.length
   const totalCount = allLevels.length
-  const percent = Math.round((completedCount / totalCount) * 100)
+  const percent = totalCount === 0 ? 0 : Math.round((completedCount / totalCount) * 100)
 
   const persist = useCallback((next: ProgressState) => {
-    setProgress(next)
-    saveProgress(next)
+    const unlocked = collectNewBadges(next)
+    const withBadges =
+      unlocked.length > 0 ? { ...next, badges: [...next.badges, ...unlocked] } : next
+    setProgress(withBadges)
+    saveProgress(withBadges)
+    if (unlocked.length > 0) {
+      const names = unlocked
+        .map((id) => badgeDefs.find((badge) => badge.id === id)?.name ?? id)
+        .join('、')
+      setToast(`解锁徽章：${names}`)
+    }
   }, [])
 
-  // 打开某一关时，记住上次学到哪里
   const openLevel = useCallback(
     (id: number) => {
       const target = getLevel(id)
       if (!target) return
       window.location.hash = `#/level/${id}`
+      setView('level')
       setLevelId(id)
       setResults(null)
       setPreviewError('')
+      setConsoleEntries([])
+      setPeekedThisTry(false)
       setMobilePane('lesson')
       setActiveFile(target.editable[0])
       persist({ ...progress, lastLevel: id })
@@ -60,17 +85,26 @@ export default function App() {
 
   const goHome = useCallback(() => {
     window.location.hash = '#/'
+    setView('map')
     setLevelId(null)
     setResults(null)
   }, [])
 
   useEffect(() => {
     function onHashChange() {
-      setLevelId(parseHash())
+      const parsed = parseHash()
+      setView(parsed.view)
+      setLevelId(parsed.levelId)
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(''), 2600)
+    return () => window.clearTimeout(timer)
+  }, [toast])
 
   // 代码变化后稍等一会儿再刷新预览，避免每个字都重载
   useEffect(() => {
@@ -78,6 +112,7 @@ export default function App() {
     if (previewTimer.current) window.clearTimeout(previewTimer.current)
     previewTimer.current = window.setTimeout(() => {
       setPreviewError('')
+      setConsoleEntries([])
       setSrcDoc(buildSrcDoc(code))
     }, 180)
     return () => {
@@ -89,13 +124,19 @@ export default function App() {
     setPreviewError(explainJsError(message))
   }, [])
 
+  const handleConsole = useCallback((entry: Omit<ConsoleEntry, 'id'>) => {
+    setConsoleEntries((prev) => [
+      ...prev,
+      { ...entry, id: `${entry.time}-${prev.length}-${entry.text}` },
+    ])
+  }, [])
+
   function updateCode(tab: keyof CodeBundle, value: string) {
     if (!level || !code) return
-    const nextCode = { ...code, [tab]: value }
     persist({
       ...progress,
       lastLevel: level.id,
-      code: { ...progress.code, [String(level.id)]: nextCode },
+      code: { ...progress.code, [String(level.id)]: { ...code, [tab]: value } },
     })
     setResults(null)
   }
@@ -112,15 +153,17 @@ export default function App() {
 
   function resetAll() {
     if (!window.confirm('确定要清空全部闯关进度和代码吗？这个操作不能撤销。')) return
-    const fresh = {
+    persist({
       completed: [],
       code: {},
       lastLevel: null,
       revealedSolutions: [],
       hintStage: {},
       projectChecks: {},
-    }
-    persist(fresh)
+      mistakes: {},
+      badges: [],
+      hintFreePasses: [],
+    })
     goHome()
   }
 
@@ -135,14 +178,18 @@ export default function App() {
 
   function revealSolution() {
     if (!level || isProject(level)) return
-    persist({
+    setPeekedThisTry(true)
+    const alreadyPassed = progress.completed.includes(level.id)
+    const next = {
       ...progress,
       revealedSolutions: Array.from(new Set([...progress.revealedSolutions, level.id])),
-    })
+    }
+    persist(alreadyPassed ? next : recordMistake(next, level.id, [], true))
   }
 
   function fillSolution() {
     if (!level || isProject(level)) return
+    setPeekedThisTry(true)
     persist({
       ...progress,
       code: { ...progress.code, [String(level.id)]: cloneCode(level.solution) },
@@ -166,7 +213,6 @@ export default function App() {
     const iframe = iframeRef.current
     if (!iframe || !code) return null
     const nextDoc = buildSrcDoc(code)
-    // 检查前先用最新代码刷新预览，并等到 iframe 真正加载完成
     await new Promise<void>((resolve) => {
       const timer = window.setTimeout(() => resolve(), 800)
       const handleLoad = () => {
@@ -177,7 +223,7 @@ export default function App() {
       iframe.addEventListener('load', handleLoad)
       setSrcDoc(nextDoc)
     })
-    await new Promise((resolve) => window.setTimeout(resolve, 60))
+    await new Promise((resolve) => window.setTimeout(resolve, 80))
     return iframe.contentDocument
   }
 
@@ -202,15 +248,29 @@ export default function App() {
       const items = await level.checks({ doc, win, code })
       setResults(items)
       const passed = items.every((entry) => entry.pass)
-      if (passed && !progress.completed.includes(level.id)) {
-        persist({
-          ...progress,
-          completed: [...progress.completed, level.id],
-          revealedSolutions: isProject(level)
-            ? progress.revealedSolutions
-            : Array.from(new Set([...progress.revealedSolutions, level.id])),
-        })
+      if (!passed) {
+        persist(recordMistake(progress, level.id, items, peekedThisTry))
+        return
       }
+
+      let next: ProgressState = {
+        ...progress,
+        completed: progress.completed.includes(level.id)
+          ? progress.completed
+          : [...progress.completed, level.id],
+        revealedSolutions: isProject(level)
+          ? progress.revealedSolutions
+          : Array.from(new Set([...progress.revealedSolutions, level.id])),
+      }
+      const usedHint = (progress.hintStage[String(level.id)] ?? 0) > 0
+      if (!usedHint && !progress.hintFreePasses.includes(level.id)) {
+        next = { ...next, hintFreePasses: [...next.hintFreePasses, level.id] }
+      }
+      // 重练时如果没有偷看参考解法，就把错题标成已攻克
+      if (progress.mistakes[String(level.id)] && !peekedThisTry) {
+        next = conquerMistake(next, level.id)
+      }
+      persist(next)
     } finally {
       setChecking(false)
     }
@@ -222,26 +282,41 @@ export default function App() {
     !isProject(level) &&
     (progress.revealedSolutions.includes(level.id) || progress.completed.includes(level.id))
 
-  const trackStats = useMemo(
-    () =>
-      tracks.map((track) => {
-        const list = trackLevels(track.id)
-        const done = list.filter((entry) => progress.completed.includes(entry.id)).length
-        return { ...track, done, total: list.length }
-      }),
-    [progress.completed],
-  )
+  const prevLevel = level ? neighborLevel(level.id, -1) : undefined
+  const nextLevel = level ? neighborLevel(level.id, 1) : undefined
+
+  const unlockedCount = useMemo(() => progress.badges.length, [progress.badges.length])
 
   return (
     <div className="app-shell">
       <header className="topbar">
         <div className="brand">
           <strong>前端闯关练习站</strong>
-          <span>给刚学 HTML / CSS / JavaScript 的同学，一关一关练。</span>
+          <span>给刚学 HTML / CSS / JavaScript 的同学，按学习路径一关一关练。</span>
         </div>
         <div className="top-actions">
           <button type="button" className="ghost-btn" onClick={goHome}>
-            关卡地图
+            学习路径
+          </button>
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={() => {
+              window.location.hash = '#/badges'
+              setView('badges')
+            }}
+          >
+            成就徽章 {unlockedCount}/{badgeDefs.length}
+          </button>
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={() => {
+              window.location.hash = '#/mistakes'
+              setView('mistakes')
+            }}
+          >
+            错题重练
           </button>
           {progress.lastLevel ? (
             <button type="button" className="primary-btn" onClick={() => openLevel(progress.lastLevel!)}>
@@ -266,46 +341,17 @@ export default function App() {
         </div>
       </div>
 
-      {!level || !code ? (
-        <main className="map-page">
-          <section className="hero-card">
-            <h1>今天从哪一关开始？</h1>
-            <p>
-              你已经会一点 C 和 Python，学网页并不神秘。HTML 像作文结构，CSS 像排版打扮，JavaScript
-              像让页面听懂按钮。看不懂的英文，旁边都有大白话翻译。
-            </p>
-          </section>
-          <div className="track-grid">
-            {trackStats.map((track) => (
-              <section key={track.id} className="track-card">
-                <h2>{track.name}</h2>
-                <p className="muted">
-                  {track.subtitle} · {track.range} · 已完成 {track.done}/{track.total}
-                </p>
-                <div className="level-grid">
-                  {trackLevels(track.id).map((entry) => {
-                    const done = progress.completed.includes(entry.id)
-                    const current = progress.lastLevel === entry.id
-                    return (
-                      <button
-                        key={entry.id}
-                        type="button"
-                        className={`level-chip${done ? ' done' : ''}${current ? ' current' : ''}`}
-                        onClick={() => openLevel(entry.id)}
-                      >
-                        <strong>
-                          第 {entry.id} 关 {done ? '已过关' : ''}
-                        </strong>
-                        <span>{entry.title}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </section>
-            ))}
-          </div>
-        </main>
-      ) : (
+      {toast ? <div className="toast">{toast}</div> : null}
+
+      {view === 'badges' ? <BadgePanel progress={progress} onClose={goHome} /> : null}
+      {view === 'mistakes' ? (
+        <MistakePanel progress={progress} onOpen={openLevel} onClose={goHome} />
+      ) : null}
+      {view === 'map' || (!level && view === 'level') ? (
+        view === 'map' ? <LearningPath progress={progress} onOpen={openLevel} /> : null
+      ) : null}
+
+      {level && code ? (
         <main className="workspace-page">
           <div className="workspace-toolbar">
             <div>
@@ -317,13 +363,13 @@ export default function App() {
               </strong>
             </div>
             <div className="top-actions">
-              {level.id > 1 ? (
-                <button type="button" className="ghost-btn" onClick={() => openLevel(level.id - 1)}>
+              {prevLevel ? (
+                <button type="button" className="ghost-btn" onClick={() => openLevel(prevLevel.id)}>
                   上一关
                 </button>
               ) : null}
-              {level.id < 33 ? (
-                <button type="button" className="ghost-btn" onClick={() => openLevel(level.id + 1)}>
+              {nextLevel ? (
+                <button type="button" className="ghost-btn" onClick={() => openLevel(nextLevel.id)}>
                   下一关
                 </button>
               ) : null}
@@ -477,12 +523,15 @@ export default function App() {
             <PreviewPane
               srcDoc={srcDoc}
               error={previewError}
+              entries={consoleEntries}
               onError={handlePreviewError}
+              onConsole={handleConsole}
+              onClearConsole={() => setConsoleEntries([])}
               iframeRef={iframeRef}
             />
           </div>
         </main>
-      )}
+      ) : null}
     </div>
   )
 }

@@ -1,5 +1,14 @@
-// 关卡所属赛道：HTML / CSS / JavaScript / 综合小项目
-export type TrackId = 'html' | 'css' | 'js' | 'project'
+// 九条学习赛道
+export type TrackId =
+  | 'html'
+  | 'css'
+  | 'layout'
+  | 'js'
+  | 'array'
+  | 'dom'
+  | 'async'
+  | 'fetch'
+  | 'project'
 
 // 学员正在编辑的三份代码
 export type CodeBundle = {
@@ -66,7 +75,24 @@ export type ProjectLevel = {
 
 export type AnyLevel = Level | ProjectLevel
 
-// 本地保存的全部进度
+// 错题记录
+export type MistakeRecord = {
+  failCount: number
+  lastFailedChecks: string[]
+  peekedSolution: boolean
+  conquered: boolean
+  updatedAt: number
+}
+
+// 控制台一条记录
+export type ConsoleEntry = {
+  id: string
+  level: 'log' | 'info' | 'warn' | 'error'
+  text: string
+  time: number
+}
+
+// 本地保存的全部进度。旧字段保持兼容，新字段给 v2 功能用。
 export type ProgressState = {
   completed: number[]
   code: Record<string, CodeBundle>
@@ -74,4 +100,7 @@ export type ProgressState = {
   revealedSolutions: number[]
   hintStage: Record<string, number>
   projectChecks: Record<string, Record<string, boolean>>
+  mistakes: Record<string, MistakeRecord>
+  badges: string[]
+  hintFreePasses: number[]
 }

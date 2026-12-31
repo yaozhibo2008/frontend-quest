@@ -1,6 +1,6 @@
 import type { CodeBundle, ProgressState } from '../types'
 
-// 本地存储的钥匙，避免和学员练习代码里的 localStorage 撞车
+// 继续使用原来的钥匙，这样以前完成的 1–33 关进度不会丢
 const STORAGE_KEY = 'frontend-quest-progress-v1'
 
 export const emptyProgress = (): ProgressState => ({
@@ -10,9 +10,12 @@ export const emptyProgress = (): ProgressState => ({
   revealedSolutions: [],
   hintStage: {},
   projectChecks: {},
+  mistakes: {},
+  badges: [],
+  hintFreePasses: [],
 })
 
-// 从浏览器里读出上次的闯关进度
+// 从浏览器里读出上次的闯关进度，并补上 v2 新字段
 export function loadProgress(): ProgressState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -28,6 +31,9 @@ export function loadProgress(): ProgressState {
         : [],
       hintStage: parsed.hintStage ?? {},
       projectChecks: parsed.projectChecks ?? {},
+      mistakes: parsed.mistakes ?? {},
+      badges: Array.isArray(parsed.badges) ? parsed.badges : [],
+      hintFreePasses: Array.isArray(parsed.hintFreePasses) ? parsed.hintFreePasses : [],
     }
   } catch {
     // 数据坏了就当新学员，避免整站打不开
